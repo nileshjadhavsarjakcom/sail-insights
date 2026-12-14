@@ -1,0 +1,24 @@
+@api = http://localhost:5080
+
+### Who am I (development persona)
+GET {{api}}/api/me
+X-Dev-User: sales.exec@sail.local
+
+### Dataset catalogue as a Sales Executive (no cost / profit measures)
+GET {{api}}/api/datasets/booking-performance
+X-Dev-User: sales.exec@sail.local
+
+### Gross profit as a Sales Executive -> 403
+POST {{api}}/api/query
+X-Dev-User: sales.exec@sail.local
+Content-Type: application/json
+
+{ "datasetKey": "booking-performance", "dimensions": ["customerName"], "measures": ["grossProfit"] }
+
+### Gross profit by customer as Management
+POST {{api}}/api/query
+X-Dev-User: management@sail.local
+Content-Type: application/json
+
+{ "datasetKey": "booking-performance", "dimensions": ["customerName"], "measures": ["totalTeus", "grossProfit"],
+  "sort": [{ "key": "grossProfit", "direction": "desc" }], "limit": 10 }

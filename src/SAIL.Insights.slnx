@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="SAIL.Insights.Api.Tests/SAIL.Insights.Api.Tests.csproj" />
+  <Project Path="SAIL.Insights.Api/SAIL.Insights.Api.csproj" />
+</Solution>

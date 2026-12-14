@@ -1,0 +1,42 @@
+# Azure DevOps CI: builds and tests all three services on every push and pull request.
+trigger:
+  branches: { include: [main] }
+pr:
+  branches: { include: [main] }
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - stage: Build
+    jobs:
+      - job: api
+        displayName: .NET API
+        steps:
+          - task: UseDotNet@2
+            inputs: { packageType: sdk, version: 10.0.x }
+          - script: dotnet test src/SAIL.Insights.slnx -c Release
+            displayName: Build and test
+
+      - job: ai
+        displayName: Python AI service
+        steps:
+          - task: UsePythonVersion@0
+            inputs: { versionSpec: '3.13' }
+          - script: |
+              cd src/SAIL.Insights.AI
+              pip install -e '.[dev]'
+              pytest -q
+            displayName: Test
+
+      - job: web
+        displayName: React web app
+        steps:
+          - task: NodeTool@0
+            inputs: { versionSpec: '22.x' }
+          - script: |
+              cd src/SAIL.Insights.Web
+              npm ci
+              npm run lint
+              npm run build
+            displayName: Lint and build

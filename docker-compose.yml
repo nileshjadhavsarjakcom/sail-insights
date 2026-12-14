@@ -1,0 +1,60 @@
+# Local development stack. Passwords below are development-only placeholders; change them
+# via a .env file and never reuse them outside your machine.
+name: sail-insights
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SA_PASSWORD:-Dev_Sa_Passw0rd!}
+    ports: ["1433:1433"]
+    volumes: [sqldata:/var/opt/mssql]
+
+  db-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest   # ships sqlcmd in /opt/mssql-tools18
+    depends_on: [sqlserver]
+    environment:
+      SA_PASSWORD: ${SA_PASSWORD:-Dev_Sa_Passw0rd!}
+      QUERY_PASSWORD: ${QUERY_PASSWORD:-Dev_Query_Passw0rd!}
+      APP_PASSWORD: ${APP_PASSWORD:-Dev_App_Passw0rd!}
+    volumes: [./database:/database:ro]
+    entrypoint: ["bash", "/database/init.sh"]
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  api:
+    build: { context: ./src, dockerfile: SAIL.Insights.Api/Dockerfile }
+    depends_on:
+      db-init: { condition: service_completed_successfully }
+      redis: { condition: service_started }
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Auth__Mode: Development
+      ConnectionStrings__Metadata: Server=sqlserver;Database=SailInsights;User Id=sail_app;Password=${APP_PASSWORD:-Dev_App_Passw0rd!};TrustServerCertificate=True
+      ConnectionStrings__Warehouse: Server=sqlserver;Database=SailInsights;User Id=sail_query;Password=${QUERY_PASSWORD:-Dev_Query_Passw0rd!};TrustServerCertificate=True;ApplicationIntent=ReadOnly
+      ConnectionStrings__Redis: redis:6379
+      Jennifer__BaseUrl: http://ai:8000/
+      Cors__Origins__0: http://localhost:5173
+    ports: ["5080:8080"]
+
+  ai:
+    build: ./src/SAIL.Insights.AI
+    environment:
+      SAIL_API_BASE_URL: http://api:8080
+      ALLOW_DEV_IDENTITY: "true"
+      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
+      AZURE_OPENAI_DEPLOYMENT: ${AZURE_OPENAI_DEPLOYMENT:-}
+    # Internal only: no published port. Only the API calls Jennifer.
+    expose: ["8000"]
+
+  web:
+    build: ./src/SAIL.Insights.Web
+    depends_on: [api]
+    ports: ["5173:80"]
+
+volumes:
+  sqldata:
